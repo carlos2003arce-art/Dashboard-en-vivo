@@ -64,6 +64,7 @@
     return [...m.values()];
   };
   const mediana = (a) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
+  const MESES = 'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(' ');
   const IA = ['chatgpt', 'gemini', 'perplexity', 'copilot'];
 
   /* ---------- Período seleccionado (días completos, sin hoy) ---------- */
@@ -154,6 +155,13 @@
       });
       return m.prod;
     },
+    tramo(ini, fin) { // totales entre dos fechas, sin depender del período elegido en pantalla
+      const d = memo().serie.filter((x) => x.fecha >= ini && x.fecha <= fin); if (!d.length) return null;
+      const f = grupo((S.embudo || []).filter((x) => x.fecha >= ini && x.fecha <= fin && x.fecha < hoy()), 'fuente', ['ingresos']).sort((a, b) => b.ingresos - a.ingresos);
+      return { ini: d[0].fecha, fin: d[d.length - 1].fecha, dias: d.length, incompletos: d.filter((x) => x.incompleto).map((x) => x.fecha), ingresos: suma(d, 'ingresos'), compras: suma(d, 'compras'), sesiones: suma(d, 'sesiones'), inversion: suma(d, 'inversion'), fuentes: f };
+    },
+    mes(k) { const t = N.tramo(k + '-01', k + '-31'); return t && { ...t, clave: k, nombre: MESES[k.slice(5) - 1] + ' de ' + k.slice(0, 4), parcial: t.ini > k + '-01' || masDias(t.fin, 1).slice(0, 7) === k }; },
+    meses() { return [...new Set(memo().serie.map((x) => x.fecha.slice(0, 7)))].map(N.mes); },
     margenPct() { const p = N.productos().filter((x) => x.margen != null), v = suma(p, 'venta'); return v ? suma(p, 'margen') / v : null; },
     miranNoCompran() { const p = N.productos(), med = mediana(p.map((x) => x.vistas)); return p.filter((x) => x.vistas >= med).sort((a, b) => a.conv - b.conv); },
     busquedasVacias() { return grupo(memo().busq.filter((x) => !x.con_resultados), 'termino', ['busquedas']).sort((a, b) => b.busquedas - a.busquedas); },
@@ -221,5 +229,5 @@
     }
   };
 
-  window.D = { S, F, N, carga, memo, PREGUNTAS, responder, delta, hoy, horaCasa, ahoraCasa, masDias, suma, per };
+  window.D = { S, F, N, carga, memo, PREGUNTAS, responder, delta, hoy, horaCasa, ahoraCasa, masDias, MESES, suma, per };
 })();
