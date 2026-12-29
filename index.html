@@ -20,11 +20,13 @@
   <div class="acciones">
     <span id="estado" data-e="espera" role="status"><i></i><span id="estado-txt">Conectando</span></span>
     <span id="reloj" title="Hora de la tienda"></span>
+    <button id="b-buscar" type="button" title="Buscar (Ctrl + K)">Buscar <kbd>Ctrl K</kbd></button>
     <button id="b-pres" type="button" aria-pressed="false" title="Pantalla completa y rotación automática">Presentar</button>
     <button id="b-tema" type="button" aria-label="Cambiar entre modo claro y oscuro"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 2a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
   </div>
 </div>
 
+<div id="avance" aria-hidden="true"></div>
 <main>
   <div class="cabeza">
     <div><h1 id="titulo"></h1><p id="bajada"></p></div>
@@ -35,7 +37,7 @@
   </div>
 </main>
 
-<footer class="pie">Datos de uso educativo de la base de L'Animalier; incluye ventas simuladas. $ en pesos chilenos, M = millones.</footer>
+<footer class="pie">Datos de uso educativo de la base de L'Animalier; incluye ventas simuladas. $ en pesos chilenos, M = millones. Mapa: límites de la Biblioteca del Congreso Nacional y OCHA vía geoBoundaries (CC BY 3.0 IGO), simplificados; sin islas oceánicas ni territorio antártico.</footer>
 
 <button id="b-voz" type="button" aria-expanded="false" aria-controls="asistente"><span class="onda" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Preguntar</button>
 
@@ -70,7 +72,10 @@
 <script src="js/config.js"></script>
 <script src="js/datos.js"></script>
 <script src="js/graficos.js"></script>
+<script src="js/mapa-chile.js"></script>
+<script src="js/mapa.js"></script>
 <script src="js/app.js"></script>
+<script src="js/detalle.js"></script>
 <script src="js/asistente.js"></script>
 </body>
 </html>

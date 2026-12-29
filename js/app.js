@@ -2,16 +2,16 @@
 (function () {
   const { S, F, N, carga, memo, PREGUNTAS, responder, delta } = D, { h } = G, C = CONFIG;
   const $ = (q) => document.querySelector(q);
-  const foto = (slug) => `${C.sitioTienda}/_next/image?url=${encodeURIComponent(`/img/${slug}-1.webp`)}&w=256&q=75`;
+  const foto = (slug, w = 256) => `${C.sitioTienda}/_next/image?url=${encodeURIComponent(`/img/${slug}-1.webp`)}&w=${w}&q=75`;
   const calmo = matchMedia('(prefers-reduced-motion: reduce)');
   const pre = Object.fromEntries(PREGUNTAS.map((p) => [p.id, p]));
 
   /* ---------- Paneles: pregunta + respuesta + gráfico ---------- */
-  const paneles = {};
+  const paneles = {}, olvidar = (c) => { c._m = c._barras = c._pts = c._cols = null; };
   function panel(id, ancho, o = {}) {
     const cuerpo = h('div', { class: 'cuerpo' }), resp = h('p', { class: 'resp' }, 'Calculando…');
-    const btn = h('button', { class: 'enlace', type: 'button', 'aria-pressed': 'false', onclick() { P.enTabla = !P.enTabla; btn.textContent = P.enTabla ? 'Ver gráfico' : 'Ver tabla'; btn.setAttribute('aria-pressed', P.enTabla); cuerpo._g = null; cuerpo._barras = null; pintar(id, true); } }, 'Ver tabla');
-    const el = h('article', { class: `panel a${ancho} ${o.clase || ''}`, id: 'p-' + id }, h('header', null, h('h3', null, pre[id].q), resp), cuerpo, h('footer', null, h('span', null, o.nota || ''), btn));
+    const btn = h('button', { class: 'enlace', type: 'button', 'aria-pressed': 'false', onclick() { P.enTabla = !P.enTabla; btn.textContent = P.enTabla ? 'Ver gráfico' : 'Ver tabla'; btn.setAttribute('aria-pressed', P.enTabla); olvidar(cuerpo); pintar(id, true); } }, 'Ver tabla');
+    const el = h('article', { class: `panel a${ancho} ${o.clase || ''}`, id: 'p-' + id }, h('header', null, h('h3', null, pre[id].q), resp, h('button', { type: 'button', class: 'amp', title: 'Ampliar', 'aria-label': 'Ampliar o reducir: ' + pre[id].q, onclick: () => DETALLE.abierto ? DETALLE.reducir() : DETALLE.ampliar(id) }, G.s('svg', { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': 'true' }, G.s('path', { d: 'M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5l-4.5 4.5M2.5 13.5l4.5-4.5' }), G.s('path', { d: 'M3 3l10 10M13 3L3 13' })))), cuerpo, h('footer', null, h('span', null, o.nota || ''), btn));
     const P = paneles[id] = { el, cuerpo, resp, ...o };
     return el;
   }
@@ -22,10 +22,15 @@
     if (!forzar && firma === P.firma) return; // sin cambios: no se redibuja
     P.firma = firma;
     if (P.enTabla) G.tabla(P.cuerpo, P.cols, P.filas(d)); else P.dibujo(P.cuerpo, d);
+    if (P.datosEl) G.tabla(P.datosEl, P.cols, P.filas(d)); // ampliado: gráfico y datos a la vez
   }
 
   const hayDia = () => S.dia && S.comunas, hayH = () => S.embudo, hayO = () => S.preg;
   const barras = (fn, op) => ({ dibujo: (el, d) => G.barras(el, d.map(fn), typeof op === 'function' ? op() : op) });
+  const previa = (d) => { // mismos días del período anterior
+    if (!S.rango) return null; const m = new Map(memo().serie.filter((x) => !x.incompleto).map((x) => [x.fecha, x.ingresos]));
+    return { nombre: 'Período anterior', y: d.map((x) => { const v = m.get(D.masDias(x.x, -S.rango)); return v == null ? null : v; }) };
+  };
   const ACUM = 'Acumulado de la base, no cambia con el período';
 
   const VISTAS = {
@@ -33,16 +38,16 @@
       titulo: 'En vivo', bajada: 'Lo que está pasando en la tienda en este momento',
       armar: () => [
         h('section', { class: 'heroe a8' },
-          h('div', { class: 'heroe-num' }, h('span', { class: 'rot' }, 'Facturado hoy'), h('strong', { id: 'k-fact' }, '—'), h('span', { id: 'k-delta', class: 'delta' })),
+          h('div', { class: 'heroe-num' }, h('span', { class: 'rot' }, 'Facturado hoy'), h('strong', { id: 'k-fact' }, '—'), h('p', { class: 'delta-l' }, h('span', { id: 'k-delta', class: 'delta' }), h('span', { id: 'k-mas', 'aria-hidden': 'true' }))),
           h('div', { class: 'meta' }, h('div', { class: 'meta-txt' }, h('span', { id: 'meta-a' }), h('span', { id: 'meta-b' })), h('div', { class: 'meta-pista' }, h('i', { id: 'meta-proy' }), h('i', { id: 'meta-hoy' }))),
           h('dl', { class: 'kpis' }, [['ventas', 'Ventas'], ['ticket', 'Ticket promedio'], ['uni', 'Unidades'], ['conv', 'Conversión'], ['mer', 'MER (venta ÷ inversión)']].map(([k, t]) => h('div', null, h('dt', null, t), h('dd', { id: 'k-' + k }, '—'), h('small', { id: 's-' + k }))))),
-        panel('donde', 4, { clase: 'alto2', nota: 'Hoy. El tamaño indica la facturación', listo: hayDia, datos: () => S.comunas, dibujo: G.mapa, cols: ['Comuna', 'Región', 'Ventas', 'Facturado'], filas: (d) => d.map((c) => [c.ciudad, c.region, F.num(c.n), F.clp(c.total)]) }),
+        panel('donde', 4, { clase: 'alto2', nota: 'Hoy. Más intenso, más venta. Toque una región para acercarse', listo: hayDia, datos: () => S.comunas, dibujo: G.mapa, cols: ['Comuna', 'Región', 'Ventas', 'Facturado'], filas: (d) => d.map((c) => [c.ciudad, c.region, F.num(c.n), F.clp(c.total)]) }),
         panel('hora', 8, { nota: 'Hoy, hora de la tienda. La hora en curso va en tono claro', listo: hayDia,
           datos: () => { const a = D.ahoraCasa().getUTCHours(); return Array.from({ length: 24 }, (_, i) => { const x = S.dia.por_hora.find((q) => q.hora === i) || { n: 0, total: 0 }; return { x: i, y: x.total, n: x.n, tenue: i === a }; }); },
           dibujo: (el, d) => G.columnas(el, d.map((x) => ({ ...x, filas: [`${x.x}:00 a ${x.x}:59`, F.num(x.n) + ' ventas', x.tenue && 'Hora en curso'] })), { fmt: F.clp, etiqueta: 'Facturación por hora' }),
           cols: ['Hora', 'Ventas', 'Facturado'], filas: (d) => d.filter((x) => x.y).map((x) => [x.x + ':00', F.num(x.n), F.clp(x.y)]) }),
         h('article', { class: 'panel a6 entrada' }, h('header', null, h('h3', null, 'Ventas entrando'), h('p', { class: 'resp', id: 'pulso-txt' }, 'Esperando la próxima venta')), h('ol', { id: 'feed' })),
-        panel('fuenteHoy', 6, { nota: 'Facturado hoy por origen', listo: hayDia, datos: () => [...S.dia.fuentes].sort((a, b) => b.total - a.total), ...barras((x) => ({ nombre: F.cap(x.nombre), valor: x.total, texto: F.clp(x.total), detalle: [F.num(x.n) + ' ventas'] })), cols: ['Origen', 'Ventas', 'Facturado'], filas: (d) => d.map((x) => [F.cap(x.nombre), F.num(x.n), F.clp(x.total)]) })
+        panel('fuenteHoy', 6, { nota: 'Facturado hoy por origen', listo: hayDia, datos: () => [...S.dia.fuentes].sort((a, b) => b.total - a.total), ...barras((x) => ({ nombre: F.cap(x.nombre), valor: x.total, texto: F.clp(x.total), detalle: [F.num(x.n) + ' ventas'], clic: () => DETALLE.canal(x.nombre) })), cols: ['Origen', 'Ventas', 'Facturado'], filas: (d) => d.map((x) => [F.cap(x.nombre), F.num(x.n), F.clp(x.total)]) })
       ],
       extra: heroe
     },
@@ -50,11 +55,11 @@
       titulo: 'Marketing', bajada: 'Qué trae ventas y qué solo gasta', filtro: true,
       armar: () => [
         tira([['Facturación diaria', (a) => F.clp(a.ingresosDia), 'ingresosDia', 1], ['Inversión diaria', (a) => F.clp(a.inversionDia), 'inversionDia', 0], ['MER', (a) => F.veces(a.mer), 'mer', 1], ['Conversión', (a) => F.pct(a.conv, 2), 'conv', 1], ['Ticket promedio', (a) => F.clp(a.ticket), 'ticket', 1]]),
-        panel('tendencia', 12, { nota: 'Facturación por día. Círculo vacío: día con datos incompletos, excluido de los promedios', listo: hayH,
+        panel('tendencia', 12, { nota: 'Arrastre sobre el gráfico para sumar un tramo. Círculo vacío: día con datos incompletos, excluido de los promedios', listo: hayH,
           datos: () => { const ev = new Map((S.cal || []).map((c) => [c.fecha, c.evento_comercial])); return memo().serieR.map((x) => ({ x: x.fecha, y: x.ingresos, hueco: x.incompleto, nota: x.incompleto ? 'Datos incompletos' : ev.get(x.fecha) || F.num(x.compras) + ' compras' })); },
-          dibujo: (el, d) => G.linea(el, d, { fmt: F.clp, alto: 250, etiqueta: 'Facturación diaria' }), cols: ['Día', 'Facturado', 'Nota'], filas: (d) => d.map((x) => [F.dia(x.x), F.clp(x.y), x.nota]) }),
+          dibujo: (el, d) => G.linea(el, d, { fmt: F.clp, alto: 250, etiqueta: 'Facturación diaria', sumar: true, serie: 'Este período', previa: previa(d) }), cols: ['Día', 'Facturado', 'Nota'], filas: (d) => d.map((x) => [F.dia(x.x), F.clp(x.y), x.nota]) }),
         panel('roas', 6, { nota: 'Ventas atribuidas ÷ inversión. Equilibrio según margen bruto a precio de lista, sin IVA ni descuentos', listo: hayH, datos: () => N.roas().map((x) => ({ ...x, eq: 1 / N.margenPct() })),
-          dibujo: (el, d) => G.barras(el, d.map((x) => ({ nombre: F.cap(x.nombre), valor: Math.min(x.roas, 20), texto: F.veces(x.roas), texto2: x.roas > 20 ? 'barra recortada' : null, alerta: x.roas < x.eq ? 'Bajo el equilibrio' : null, detalle: [`Invertido: ${F.clp(x.inversion)}`, `Vendido: ${F.clp(x.ingresos)}`, `Costo por compra: ${F.clp(x.cpa)}`, x.roas > 20 && 'Barra recortada en 20x'] })), { max: 20, ref: { v: d[0].eq, t: 'Equilibrio ' + F.veces(d[0].eq) } }),
+          dibujo: (el, d) => G.barras(el, d.map((x) => ({ nombre: F.cap(x.nombre), valor: Math.min(x.roas, 20), texto: F.veces(x.roas), texto2: x.roas > 20 ? 'barra recortada' : null, alerta: x.roas < x.eq ? 'Bajo el equilibrio' : null, detalle: [`Invertido: ${F.clp(x.inversion)}`, `Vendido: ${F.clp(x.ingresos)}`, `Costo por compra: ${F.clp(x.cpa)}`, x.roas > 20 && 'Barra recortada en 20x'], clic: () => DETALLE.canal(x.nombre) })), { max: 20, ref: { v: d[0].eq, t: 'Equilibrio ' + F.veces(d[0].eq) } }),
           cols: ['Canal', 'Inversión', 'Ventas', 'ROAS', 'Costo por compra'], filas: (d) => d.map((x) => [F.cap(x.nombre), F.clp(x.inversion), F.clp(x.ingresos), F.veces(x.roas), F.clp(x.cpa)]) }),
         panel('mer', 6, { nota: 'Facturación total ÷ inversión total, por día', listo: hayH, datos: () => memo().serieR.filter((x) => !x.incompleto && x.inversion).map((x) => ({ x: x.fecha, y: x.ingresos / x.inversion, nota: 'Inversión ' + F.clp(x.inversion) })),
           dibujo: (el, d) => G.linea(el, d, { fmt: F.veces, etiqueta: 'MER diario' }), cols: ['Día', 'MER', 'Nota'], filas: (d) => d.map((x) => [F.dia(x.x), F.veces(x.y), x.nota]) }),
@@ -72,16 +77,16 @@
         panel('segmentos', 7, { nota: ACUM, listo: hayO, datos: () => { const s = S.preg.segmentos, n = D.suma(s, 'n'), g = D.suma(s, 'gasto'); return s.map((x) => ({ ...x, pn: x.n / n, pg: x.gasto / g })); },
           ...barras((x) => ({ nombre: x.segmento, valor: x.pg, valor2: x.pn, texto: F.pct(x.pg, 0), texto2: F.pct(x.pn, 0), detalle: [`${F.pct(x.pg)} del gasto`, `${F.pct(x.pn)} de los clientes`, `${F.clp(x.gasto / x.n)} por cliente`] }), { leyenda: ['Parte del gasto', 'Parte de los clientes'] }), cols: ['Segmento', 'Clientes', 'Gasto', 'Gasto por cliente'], filas: (d) => d.map((x) => [x.segmento, F.num(x.n), F.clp(x.gasto), F.clp(x.gasto / x.n)]) }),
         panel('mascotas', 5, { nota: ACUM, listo: hayO, datos: () => { const t = S.preg.mascotas.tamanos, o = ['toy', 'pequeño', 'mediano', 'grande', 'gigante']; return [...t].sort((a, b) => o.indexOf(a.tamano) - o.indexOf(b.tamano)); }, ...barras((x) => ({ nombre: F.cap(x.tamano), valor: x.n, texto: F.num(x.n) })), cols: ['Tamaño', 'Mascotas'], filas: (d) => d.map((x) => [F.cap(x.tamano), F.num(x.n)]) }),
-        panel('carritos', 12, { nota: 'Hoy. Productos con más valor abandonado en bolsas', listo: () => S.carritos, datos: () => S.carritos.top, ...barras((x) => ({ nombre: x.nombre, valor: x.valor, texto: F.clp(x.valor), img: foto(x.slug), detalle: [F.num(x.unidades) + ' unidades'] }), { img: true }), cols: ['Producto', 'Unidades', 'Valor'], filas: (d) => d.map((x) => [x.nombre, F.num(x.unidades), F.clp(x.valor)]) })
+        panel('carritos', 12, { nota: 'Hoy. Productos con más valor abandonado en bolsas', listo: () => S.carritos, datos: () => S.carritos.top, ...barras((x) => ({ nombre: x.nombre, valor: x.valor, texto: F.clp(x.valor), img: foto(x.slug), clic: () => DETALLE.producto(x.slug), detalle: [F.num(x.unidades) + ' unidades'] }), { img: true }), cols: ['Producto', 'Unidades', 'Valor'], filas: (d) => d.map((x) => [x.nombre, F.num(x.unidades), F.clp(x.valor)]) })
       ]
     },
     productos: {
       titulo: 'Productos', bajada: 'Qué deja ganancia, qué se agota y qué falta', filtro: true,
       armar: () => [
-        panel('margen', 6, { nota: 'Precio de lista menos costo, por unidades vendidas', listo: hayH, datos: () => [...N.productos()].filter((x) => x.margen != null).sort((a, b) => b.margen - a.margen).slice(0, 8), ...barras((x) => ({ nombre: x.nombre, valor: x.margen, texto: F.clp(x.margen), img: foto(x.slug), detalle: [`${F.pct(x.margenPct, 0)} de margen`, `${F.num(x.unidades)} unidades`] }), { img: true }), cols: ['Producto', 'Unidades', 'Margen %', 'Margen'], filas: (d) => d.map((x) => [x.nombre, F.num(x.unidades), F.pct(x.margenPct, 0), F.clp(x.margen)]) }),
-        panel('stock', 6, { nota: `Hoy. Días de stock al ritmo de venta actual`, listo: () => S.stock, datos: () => [...S.stock.productos].sort((a, b) => a.dias - b.dias).slice(0, 8), ...barras((x) => ({ nombre: x.name, valor: x.dias, texto: F.dec(x.dias) + ' días', img: foto(x.slug), alerta: x.dias <= C.diasStockCritico ? 'Reponer' : null, detalle: [`${F.num(x.stock)} en stock`, `${F.num(x.diario)} por día`] }), { img: true }), cols: ['Producto', 'Stock', 'Venta diaria', 'Días'], filas: (d) => d.map((x) => [x.name, F.num(x.stock), F.num(x.diario), F.dec(x.dias)]) }),
-        panel('miran', 7, { nota: 'Cada punto es un producto. Destacados: los cinco muy vistos que menos venden', listo: hayH, datos: () => { const f = new Set(N.miranNoCompran().slice(0, 5).map((x) => x.slug)); return N.productos().map((x) => ({ nombre: x.nombre, x: x.vistas, y: x.conv, u: x.unidades, foco: f.has(x.slug) })).sort((a, b) => a.foco - b.foco); },
-          dibujo: (el, d) => G.dispersion(el, d.map((x) => ({ ...x, filas: [F.num(x.x) + ' vistas', F.pct(x.y, 2) + ' termina en venta', F.num(x.u) + ' unidades'] })), { fmtX: F.corto, fmtY: (v) => F.pct(v, 1), ejeX: 'Vistas del producto →', ejeY: '↑ Unidades por vista', etiqueta: 'Vistas contra conversión' }), cols: ['Producto', 'Vistas', 'Conversión', 'Unidades'], filas: (d) => [...d].sort((a, b) => a.y - b.y).map((x) => [x.nombre, F.num(x.x), F.pct(x.y, 2), F.num(x.u)]) }),
+        panel('margen', 6, { nota: 'Precio de lista menos costo, por unidades vendidas', listo: hayH, datos: () => [...N.productos()].filter((x) => x.margen != null).sort((a, b) => b.margen - a.margen).slice(0, 8), ...barras((x) => ({ nombre: x.nombre, valor: x.margen, texto: F.clp(x.margen), img: foto(x.slug), clic: () => DETALLE.producto(x.slug), detalle: [`${F.pct(x.margenPct, 0)} de margen`, `${F.num(x.unidades)} unidades`] }), { img: true }), cols: ['Producto', 'Unidades', 'Margen %', 'Margen'], filas: (d) => d.map((x) => [x.nombre, F.num(x.unidades), F.pct(x.margenPct, 0), F.clp(x.margen)]) }),
+        panel('stock', 6, { nota: `Hoy. Días de stock al ritmo de venta actual`, listo: () => S.stock, datos: () => [...S.stock.productos].sort((a, b) => a.dias - b.dias).slice(0, 8), ...barras((x) => ({ nombre: x.name, valor: x.dias, texto: F.dec(x.dias) + ' días', img: foto(x.slug), clic: () => DETALLE.producto(x.slug), alerta: x.dias <= C.diasStockCritico ? 'Reponer' : null, detalle: [`${F.num(x.stock)} en stock`, `${F.num(x.diario)} por día`] }), { img: true }), cols: ['Producto', 'Stock', 'Venta diaria', 'Días'], filas: (d) => d.map((x) => [x.name, F.num(x.stock), F.num(x.diario), F.dec(x.dias)]) }),
+        panel('miran', 7, { nota: 'Cada punto es un producto. Destacados: los cinco muy vistos que menos venden', listo: hayH, datos: () => { const f = new Set(N.miranNoCompran().slice(0, 5).map((x) => x.slug)); return N.productos().map((x) => ({ nombre: x.nombre, slug: x.slug, x: x.vistas, y: x.conv, u: x.unidades, foco: f.has(x.slug) })).sort((a, b) => a.foco - b.foco); },
+          dibujo: (el, d) => G.dispersion(el, d.map((x) => ({ ...x, clic: () => DETALLE.producto(x.slug), filas: [F.num(x.x) + ' vistas', F.pct(x.y, 2) + ' termina en venta', F.num(x.u) + ' unidades', 'Clic para ver el detalle'] })), { fmtX: F.corto, fmtY: (v) => F.pct(v, 1), ejeX: 'Vistas del producto →', ejeY: '↑ Unidades por vista', etiqueta: 'Vistas contra conversión' }), cols: ['Producto', 'Vistas', 'Conversión', 'Unidades'], filas: (d) => [...d].sort((a, b) => a.y - b.y).map((x) => [x.nombre, F.num(x.x), F.pct(x.y, 2), F.num(x.u)]) }),
         panel('busquedas', 5, { nota: 'Búsquedas internas sin resultados', listo: hayH, datos: () => N.busquedasVacias().slice(0, 8), ...barras((x) => ({ nombre: F.cap(x.nombre), valor: x.busquedas, texto: F.num(x.busquedas) })), cols: ['Término', 'Búsquedas'], filas: (d) => d.map((x) => [x.nombre, F.num(x.busquedas)]) })
       ]
     },
@@ -103,12 +108,13 @@
 
   /* ---------- Tira de indicadores con variación ---------- */
   function tira(items) {
-    const el = h('dl', { class: 'kpis suelta a12' }, items.map(([t]) => h('div', null, h('dt', null, t), h('dd', null, '—'), h('small'))));
+    const el = h('dl', { class: 'kpis suelta a12' }, items.map(([t]) => h('div', null, h('dt', null, t), h('dd', null, '—'), h('small'), h('span', { class: 'chispas' }))));
     tira.act = () => {
       if (!S.embudo) return; const m = memo();
       items.forEach(([, f, k, bueno], i) => {
         const c = el.children[i]; c.children[1].textContent = f(m.act);
         const d = m.ant && m.ant.dias ? delta(m.act[k], m.ant[k]) : null; ponDelta(c.children[2], d, bueno, 'vs. período anterior');
+        const de = { ingresosDia: (x) => x.ingresos, inversionDia: (x) => x.inversion, mer: (x) => x.ingresos / x.inversion, conv: (x) => x.compras / x.sesiones, ticket: (x) => x.ingresos / x.compras }[k], v = m.serieR.filter((x) => !x.incompleto).map(de).filter(Number.isFinite), firma = v.join(); if (c._f !== firma) { c._f = firma; G.chispa(c.children[3], v); }
       });
     };
     return el;
@@ -127,9 +133,19 @@
     const paso = (t) => { const p = Math.min(1, Math.max(0, (t - t0) / dur)); el._v = de + (hasta - de) * (1 - (1 - p) ** 4); el.textContent = fmt(el._v); if (p < 1) el._r = requestAnimationFrame(paso); else el._v = hasta; };
     el._r = requestAnimationFrame(paso);
   }
+  function rodar(el, n) { // cada dígito rueda hasta su nuevo valor
+    const t = '$' + F.num(n); if (el._t === t) return; let c = el.querySelector('.rueda');
+    if (!c || el._t.length !== t.length) {
+      c = h('span', { class: 'rueda', 'aria-hidden': 'true' }, [...t].map((x) => /\d/.test(x) ? h('span', { class: 'dig' }, h('span', null, [...'0123456789'].map((q) => h('i', null, q)))) : h('span', null, x)));
+      el.replaceChildren(h('span', { class: 'solo-lector' }), c); c.offsetWidth;
+    }
+    el.firstChild.textContent = t; [...t].forEach((x, i) => { if (/\d/.test(x)) { const q = c.children[i].firstChild; q.style.transitionDelay = (t.length - i) * 22 + 'ms'; q.style.transform = `translateY(${-x * 10}%)`; } });
+    if (el._n && n > el._n) { const m = $('#k-mas'); m.textContent = '+' + F.clp(n - el._n); if (!calmo.matches) m.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none', offset: .15 }, { opacity: 1, transform: 'none', offset: .75 }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 3200, easing: 'ease-out' }); }
+    el._t = t; el._n = n;
+  }
   function heroe() {
     const d = S.dia; if (!d) return; const a = d.ayer || {};
-    contar($('#k-fact'), d.facturado, (v) => '$' + F.num(v));
+    rodar($('#k-fact'), d.facturado);
     ponDelta($('#k-delta'), delta(d.facturado, a.facturado), 1, 'vs. ayer a esta hora'); $('#k-delta').classList.add('delta');
     contar($('#k-ventas'), d.ventas, F.num); ponDelta($('#s-ventas'), delta(d.ventas, a.ventas), 1, 'vs. ayer');
     contar($('#k-ticket'), d.ticket, (v) => '$' + F.num(v)); ponDelta($('#s-ticket'), delta(d.ticket, a.ticket), 1, 'vs. ayer');
@@ -149,7 +165,7 @@
   function filaVenta(v) {
     const p = (v.piezas || [])[0] || {}, mas = (v.piezas || []).length - 1;
     return h('li', null, h('img', { src: p.slug ? foto(p.slug) : '', alt: '', width: 44, height: 44, onerror: (e) => { e.target.style.visibility = 'hidden'; } }),
-      h('div', null, h('span', null, (p.nombre || 'Venta ' + v.referencia) + (mas > 0 ? ` y ${mas} más` : '')), h('small', null, `${v.ciudad || 'Sin comuna'} · ${F.cap(v.fuente)} · ${D.horaCasa(v.ocurrido_en)}`)), h('b', null, F.clp(v.total)));
+      h('div', null, h(p.slug ? 'button' : 'span', { type: p.slug ? 'button' : null, class: 'v-nom', onclick: p.slug && (() => DETALLE.producto(p.slug)) }, (p.nombre || 'Venta ' + v.referencia) + (mas > 0 ? ` y ${mas} más` : '')), h('small', null, `${v.ciudad || 'Sin comuna'} · ${F.cap(v.fuente)} · ${D.horaCasa(v.ocurrido_en)}`)), h('b', null, F.clp(v.total)));
   }
   let cola = [];
   async function pedirVentas() {
@@ -160,7 +176,7 @@
   setInterval(() => { // las ventas entran de a una, sin saltos
     if (!cola.length || document.hidden) return;
     const v = cola.shift(), feed = $('#feed'), li = filaVenta(v), alto = feed.firstChild ? feed.firstChild.offsetHeight : 0;
-    G.pulso(paneles.donde && paneles.donde.cuerpo, v.region);
+    G.pulso(paneles.donde && paneles.donde.cuerpo, v);
     feed.prepend(li); while (feed.children.length > 6) feed.lastChild.remove();
     if (!calmo.matches && vista === 'vivo' && alto) {
       [...feed.children].slice(1).forEach((x) => x.animate([{ transform: `translateY(${-alto}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' }));
@@ -170,6 +186,7 @@
 
   /* ---------- Navegación ---------- */
   let vista = null;
+  function subrayar() { const b = $('nav [aria-current]'), i = $('nav .raya'); if (b && i) { i.style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`; } }
   function ir(id, foco) {
     if (!VISTAS[id]) id = 'vivo';
     if (vista !== id) {
@@ -180,7 +197,7 @@
       $('#titulo').textContent = v.titulo; $('#bajada').textContent = v.bajada; $('#filtros').hidden = !v.filtro;
       history.replaceState(null, '', '#' + id);
       if (!foco) scrollTo(0, 0);
-      if (!calmo.matches) [$('.cabeza'), el].forEach((e) => e.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' }));
+      subrayar(); if (!calmo.matches) [$('.cabeza'), ...el.children].forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: Math.min(i, 7) * 45, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
     }
     refrescar();
   }
@@ -191,7 +208,7 @@
   }
   function refrescar() {
     const v = VISTAS[vista]; if (!v) return;
-    document.querySelectorAll(`#v-${vista} .panel[id]`).forEach((p) => pintar(p.id.slice(2)));
+    document.querySelectorAll(`#v-${vista} .panel[id]`).forEach((p) => pintar(p.id.slice(2))); if (DETALLE.abierto) pintar(DETALLE.abierto);
     if (vista === 'marketing' && tira.act) tira.act();
     if (v.extra) v.extra();
     const x = S.embudo ? memo().excluidos : 0;
@@ -200,17 +217,23 @@
   function rango(n) { S.rango = n; document.querySelectorAll('#filtros [data-r]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.r === n)); refrescar(); }
   function tema(t) {
     t = t || (document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-    document.documentElement.dataset.theme = t; try { localStorage.setItem('la-tema', t); } catch (e) { /* sin almacenamiento */ }
+    const raiz = document.documentElement, poner = () => { raiz.dataset.theme = t; };
+    if (document.startViewTransition && !calmo.matches && !document.hidden && raiz.dataset.theme !== t) { // el nuevo tema se abre desde el botón
+      const r = $('#b-tema').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; raiz.classList.add('vt-tema'); const v = document.startViewTransition(poner);
+      v.ready.then(() => raiz.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${Math.hypot(innerWidth, innerHeight)}px at ${x}px ${y}px)`] }, { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {}); const fin = () => raiz.classList.remove('vt-tema'); v.finished.then(fin, fin);
+    } else poner();
+    try { localStorage.setItem('la-tema', t); } catch (e) { /* sin almacenamiento */ }
   }
 
   /* ---------- Presentación automática ---------- */
   let pres = null;
   function presentar() {
-    if (pres) { clearInterval(pres); pres = null; if (document.fullscreenElement) document.exitFullscreen(); }
+    if (pres) { clearInterval(pres); pres = null; $('#avance').getAnimations().forEach((x) => x.cancel()); if (document.fullscreenElement) document.exitFullscreen(); }
     else {
       const o = ['vivo', 'marketing', 'clientes', 'productos', 'operacion'];
       if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
-      ir('vivo'); pres = setInterval(() => ir(o[(o.indexOf(vista) + 1) % o.length]), C.segundosPorVista * 1000);
+      const av = () => $('#avance').animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], C.segundosPorVista * 1000);
+      ir('vivo'); av(); pres = setInterval(() => { ir(o[(o.indexOf(vista) + 1) % o.length]); av(); }, C.segundosPorVista * 1000);
     }
     $('#b-pres').setAttribute('aria-pressed', !!pres);
   }
@@ -242,6 +265,7 @@
 
   async function inicio() {
     Object.keys(VISTAS).forEach((id) => { $('main').append(h('div', { class: 'vista', id: 'v-' + id, hidden: true })); $('nav').append(h('button', { type: 'button', 'data-v': id, onclick: () => ir(id) }, VISTAS[id].titulo)); });
+    $('nav').append(h('i', { class: 'raya' })); new ResizeObserver(subrayar).observe($('nav')); if (document.fonts) document.fonts.ready.then(subrayar);
     document.querySelectorAll('#filtros [data-r]').forEach((b) => b.addEventListener('click', () => rango(+b.dataset.r)));
     $('#b-tema').addEventListener('click', () => tema()); $('#b-pres').addEventListener('click', presentar);
     $('#v-vivo').append(...VISTAS.vivo.armar()); // siempre lista: recibe ventas aunque se mire otra sección
@@ -253,6 +277,6 @@
     ciclo('ventas', r.ventas, pedirVentas); ciclo('resumen', r.resumen, carga.resumen);
     ciclo('operacion', r.operacion, carga.operacion); ciclo('historico', r.historico, carga.historico);
   }
-  window.APP = { ir, irAPanel, rango, tema, presentar, VISTAS };
+  window.APP = { paneles, pintar, foto, ir, irAPanel, rango, tema, presentar, VISTAS };
   document.addEventListener('DOMContentLoaded', inicio);
 })();

@@ -15,7 +15,16 @@ Haga doble clic en `iniciar.bat`. Se abre en `http://localhost:8080`. Use Chrome
 | Preguntas de negocio, respuestas y fórmulas | `js/datos.js`, bloque `PREGUNTAS` |
 | Orden de los paneles y vistas | `js/app.js`, bloque `VISTAS` |
 | Tipos de gráfico | `js/graficos.js` |
+| Mapa de Chile (comportamiento) | `js/mapa.js`. Las formas de `mapa-chile.js` y `mapa-comunas.js` son generadas: no se editan |
+| Fichas de producto y canal, ampliar y buscador | `js/detalle.js` |
 | Conversación y voz | `js/asistente.js` |
+
+## Atajos
+
+- **Ctrl + K** o **/**: buscar preguntas, productos, canales y acciones.
+- **1 a 6**: cambiar de sección. **V**: hablarle al asistente. **Esc**: cerrar o volver a todo Chile.
+- **Clic en una región** del mapa: ver sus comunas. **Clic en un producto o canal**: abrir su ficha.
+- **Arrastrar** sobre la facturación diaria: sumar esos días.
 
 ## Asistente
 

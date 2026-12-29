@@ -179,9 +179,9 @@
       llenarVoces(); estado();
     }).catch(() => {});
     addEventListener('keydown', (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || dl.open) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
       if (e.key.toLowerCase() === 'v') { e.preventDefault(); escuchar(); } else if (e.key === 'Escape' && $('#asistente').classList.contains('on')) abrir(false);
     });
   });
-  window.ASISTENTE = { local, contexto, preguntar };
+  window.ASISTENTE = { local, contexto, preguntar, abrirYPreguntar: (t) => { abrir(true); preguntar(t); } };
 })();

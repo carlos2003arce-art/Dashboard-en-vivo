@@ -221,5 +221,5 @@
     }
   };
 
-  window.D = { S, F, N, carga, memo, PREGUNTAS, responder, delta, hoy, horaCasa, ahoraCasa, suma, per };
+  window.D = { S, F, N, carga, memo, PREGUNTAS, responder, delta, hoy, horaCasa, ahoraCasa, masDias, suma, per };
 })();
