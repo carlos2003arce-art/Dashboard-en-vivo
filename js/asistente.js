@@ -12,6 +12,8 @@
   /* ---------- Resumen de datos que recibe la IA ---------- */
   // "$268.376 M" se confunde con 268 millones: se escribe "268,4 mil millones de pesos"
   const sinDuda = (t) => t.replace(/\$(\d{1,3}(?:\.\d{3})+) M\b/g, (_, n) => D.F.dec(+n.replace(/\./g, '') / 1000) + ' mil millones de pesos');
+  const lunes = () => D.masDias(D.hoy(), -((new Date(D.hoy()).getUTCDay() + 6) % 7)); // inicio de esta semana
+  const tramoIA = (a, b) => { const x = D.N.tramo(a, b), F = D.F; return x && { desde: x.ini, hasta: x.fin, facturado: F.clp(x.ingresos), compras: F.num(x.compras), visitas: F.num(x.sesiones), inversion: F.clp(x.inversion), dias_con_datos_incompletos: x.incompletos.length, por_origen: Object.fromEntries(x.fuentes.map((f) => [f.nombre, F.clp(f.ingresos)])) }; };
   const mesPasado = () => D.masDias(D.hoy().slice(0, 7) + '-01', -1).slice(0, 7);
   function contexto() {
     const { S, F, N, PREGUNTAS, responder } = D, seguro = (f) => { try { return f(); } catch (e) { return null; } };
@@ -20,6 +22,9 @@
       respuestas: PREGUNTAS.map((p) => ({ id: p.id, pregunta: p.q, respuesta: responder(p) })).filter((x) => x.respuesta),
       hoy: S.dia && { facturado: S.dia.facturado, ventas: S.dia.ventas, ticket: S.dia.ticket, unidades: S.dia.unidades, ayer_misma_hora: S.dia.ayer, familias: S.dia.familias, fuentes: S.dia.fuentes },
       fechas: { hoy: D.hoy(), ayer: D.masDias(D.hoy(), -1), este_mes: D.hoy().slice(0, 7), mes_pasado: mesPasado() },
+      ventas_ayer: seguro(() => tramoIA(D.masDias(D.hoy(), -1), D.masDias(D.hoy(), -1))),
+      ventas_semana_pasada: seguro(() => tramoIA(D.masDias(lunes(), -7), D.masDias(lunes(), -1))),
+      ventas_esta_semana_hasta_ayer: seguro(() => tramoIA(lunes(), D.masDias(D.hoy(), -1))),
       ventas_por_mes: seguro(() => N.meses().map((m) => ({ mes: m.nombre, clave: m.clave, desde: m.ini, hasta: m.fin, mes_incompleto: m.parcial, dias_con_datos_incompletos: m.incompletos.length, facturado: F.clp(m.ingresos), compras: F.num(m.compras), visitas: F.num(m.sesiones), inversion: F.clp(m.inversion), por_origen: Object.fromEntries(m.fuentes.map((f) => [f.nombre, F.clp(f.ingresos)])) }))),
       ventas_por_dia: seguro(() => Object.fromEntries(D.memo().serie.map((x) => [x.fecha, F.clp(x.ingresos) + ' en ' + F.num(x.compras) + ' compras' + (x.incompleto ? ' (datos incompletos)' : '')]))),
       comunas_hoy: S.comunas,
@@ -57,8 +62,8 @@
     const texto = (x, n) => ` ${n}: facturamos ${F.clp(x.ingresos)} en ${F.num(x.compras)} compras. El origen que más vendió fue ${F.cap(x.fuentes[0].nombre)}, con ${F.clp(x.fuentes[0].ingresos)}.`.trim() + (x.incompletos.length && x.dias > 1 ? ` Hay ${x.incompletos.length} ${x.incompletos.length === 1 ? 'día' : 'días'} con datos incompletos.` : '');
     const m = D.MESES.findIndex((n) => new RegExp('\\b' + n + '\\b').test(l)), k = /mes (pasado|anterior)|ultimo mes/.test(l) ? mesPasado() : /(este|presente) mes|mes actual/.test(l) ? h.slice(0, 7) : m >= 0 ? h.slice(0, 5) + String(m + 1).padStart(2, '0') : null;
     if (k) { const x = N.mes(k); return { texto: x ? texto(x, F.cap(x.nombre) + (x.parcial ? `, del ${F.dia(x.ini)} al ${F.dia(x.fin)}` : '')) : 'No tengo datos de ese mes. La base parte en octubre de 2026.', panel: x ? 'tendencia' : null }; }
-    let a = null, b = null, n = ''; const lunes = D.masDias(h, -((new Date(h).getUTCDay() + 6) % 7));
-    if (/semana (pasada|anterior)/.test(l)) { a = D.masDias(lunes, -7); b = D.masDias(lunes, -1); n = `Semana del ${F.dia(a)} al ${F.dia(b)}`; } else if (/\bayer\b/.test(l) && !/compar|versus|contra|respecto/.test(l)) { a = b = D.masDias(h, -1); n = 'Ayer, ' + F.dia(a); }
+    let a = null, b = null, n = '';
+    if (/semana (pasada|anterior)/.test(l)) { a = D.masDias(lunes(), -7); b = D.masDias(lunes(), -1); n = `Semana del ${F.dia(a)} al ${F.dia(b)}`; } else if (/\bayer\b/.test(l) && !/compar|versus|contra|respecto/.test(l)) { a = b = D.masDias(h, -1); n = 'Ayer, ' + F.dia(a); }
     const x = a && N.tramo(a, b); return x ? { texto: texto(x, n), panel: 'tendencia' } : null;
   }
   function local(t) {
